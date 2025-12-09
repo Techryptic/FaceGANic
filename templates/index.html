@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FaceGANic Live</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            color: #333;
+        }
+        h1 {
+            color: #ffffff;
+            margin-bottom: 30px;
+            font-weight: 600;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .container {
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            width: 90%;
+            max-width: 1200px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .custom-file-upload {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-block;
+            margin-bottom: 20px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .custom-file-upload:hover {
+            background-color: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
+        #uploadStatus {
+            margin-top: 10px;
+            font-weight: bold;
+            color: #4CAF50;
+            text-align: center;
+        }
+        .video-container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        .video-wrapper {
+            width: 48%;
+            position: relative;
+            overflow: hidden;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+        .video-wrapper:hover {
+            transform: scale(1.02);
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
+        #videoElement, #outputImage {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        #canvasElement {
+            display: none;
+        }
+        #popoutButton {
+            background-color: #2196F3;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        #popoutButton:hover {
+            background-color: #0b7dda;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        .progress {
+            width: 0%;
+            height: 100%;
+            background-color: #4CAF50;
+            transition: width 0.5s ease;
+        }
+
+        .title-container {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #ffffff;
+            font-weight: 600;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+            font-size: 3em;
+        }
+
+        .title-word {
+            display: inline-block;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .title-word:nth-child(1) { animation-delay: 0.2s; }
+        .title-word:nth-child(2) { animation-delay: 0.4s; }
+        .title-word:nth-child(3) { animation-delay: 0.6s; }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+            100% { transform: translateY(0px); }
+        }
+
+
+        .profile-bubbles {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .profile-bubble {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            margin: 0 10px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            border: 3px solid transparent;
+        }
+
+        .profile-bubble:hover {
+            transform: scale(1.1);
+        }
+
+        .profile-bubble.selected {
+            border-color: #4CAF50;
+        }
+
+        .profile-bubble img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        /* Performance Controls Styles */
+        .controls-section {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .controls-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            text-align: center;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: space-between;
+        }
+
+        .control-item {
+            flex: 1;
+            min-width: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .control-label {
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .slider-container {
+            width: 100%;
+            position: relative;
+        }
+
+        .slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+            -webkit-appearance: none;
+        }
+
+        .slider:hover {
+            opacity: 1;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .slider-value {
+            text-align: center;
+            font-weight: 600;
+            color: #667eea;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .toggle-slider {
+            background-color: #4CAF50;
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(26px);
+        }
+
+        /* System Monitoring Styles */
+        .monitoring-section {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: 600;
+        }
+
+        .stat-unit {
+            font-size: 0.8em;
+            opacity: 0.8;
+        }
+
+        .performance-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .indicator-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #4CAF50;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        @media (max-width: 768px) {
+            .video-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            .video-wrapper {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="title-container">
+        <h1>
+            <span class="title-word">FaceGANic</span>
+            <span class="title-word">Live</span>
+        </h1>
+    </div>
+    <div class="container animate__animated animate__fadeIn">
+        <div class="profile-bubbles">
+            <!-- Profile bubbles will be dynamically added here -->
+        </div>
+        <input type="file" id="sourceImageInput" accept="image/*" onchange="uploadSourceImage()">
+        <label for="sourceImageInput" class="custom-file-upload animate__animated animate__pulse animate__infinite">
+            Upload Face!
+        </label>
+        <div id="uploadStatus"></div>
+        <div class="progress-bar">
+            <div class="progress" id="progressBar" style="width: 0%;"></div>
+        </div>
+        <div class="video-container animate__animated animate__zoomIn">
+            <div class="video-wrapper">
+                <video id="videoElement" autoplay playsinline muted></video>
+            </div>
+            <div class="video-wrapper">
+                <img id="outputImage" alt="Processed output">
+            </div>
+        </div>
+        <canvas id="canvasElement"></canvas>
+        <button id="popoutButton" onclick="popoutFaceSwapVideo()" class="animate__animated animate__bounceIn">Pop-out Face Swap Video</button>
+    </div>
+
+    <!-- Performance Controls Section -->
+    <div class="controls-section animate__animated animate__fadeInUp">
+        <div class="controls-title">⚡ Performance Controls</div>
+        <div class="control-group">
+            <div class="control-item">
+                <div class="control-label">Frame Rate</div>
+                <div class="slider-container">
+                    <input type="range" min="5" max="60" value="14" class="slider" id="frameRateSlider">
+                    <div class="slider-value" id="frameRateValue">14 FPS</div>
+                </div>
+            </div>
+            <div class="control-item">
+                <div class="control-label">JPEG Quality</div>
+                <div class="slider-container">
+                    <input type="range" min="30" max="100" value="95" class="slider" id="qualitySlider">
+                    <div class="slider-value" id="qualityValue">95%</div>
+                </div>
+            </div>
+            <div class="control-item">
+                <div class="control-label">Resolution Scale</div>
+                <div class="slider-container">
+                    <input type="range" min="25" max="100" value="100" class="slider" id="resolutionSlider">
+                    <div class="slider-value" id="resolutionValue">100%</div>
+                </div>
+            </div>
+            <div class="control-item">
+                <div class="control-label">Face Enhancer</div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="faceEnhancerToggle">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="slider-value" id="enhancerStatus">Disabled</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Monitoring Section -->
+    <div class="monitoring-section animate__animated animate__fadeInUp">
+        <div class="controls-title">📊 System Monitoring</div>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">CPU Usage</div>
+                <div class="stat-value" id="cpuUsage">0<span class="stat-unit">%</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">GPU Usage</div>
+                <div class="stat-value" id="gpuUsage">0<span class="stat-unit">%</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">VRAM Usage</div>
+                <div class="stat-value" id="vramUsage">0<span class="stat-unit">GB</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Processing FPS</div>
+                <div class="stat-value" id="processingFps">0<span class="stat-unit">fps</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Latency</div>
+                <div class="stat-value" id="avgLatency">0<span class="stat-unit">ms</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Frames Processed</div>
+                <div class="stat-value" id="framesProcessed">0</div>
+            </div>
+        </div>
+        <div class="performance-indicator">
+            <div class="indicator-dot"></div>
+            <span>GPU Acceleration Active</span>
+        </div>
+    </div>
+
+    <script>
+        const socket = io({
+            reconnection: true,
+            reconnectionAttempts: 5,
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            timeout: 60000
+        });
+
+        const video = document.getElementById('videoElement');
+        const canvas = document.getElementById('canvasElement');
+        const ctx = canvas.getContext('2d');
+        const outputImage = document.getElementById('outputImage');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const progressBar = document.getElementById('progressBar');
+
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => {
+                video.srcObject = stream;
+            })
+            .catch(error => {
+                console.error('Error accessing webcam:', error);
+            });
+
+        // Performance Controls Variables (moved up to be available earlier)
+        let frameInterval = 70; // Default 14 FPS (1000/14 ≈ 70ms)
+        let jpegQuality = 0.95;
+        let resolutionScale = 1.0;
+        let frameIntervalId;
+
+        function sendVideoFrame() {
+            if (!video.videoWidth || !video.videoHeight) return;
+
+            // Apply resolution scaling
+            const scaledWidth = Math.round(video.videoWidth * resolutionScale);
+            const scaledHeight = Math.round(video.videoHeight * resolutionScale);
+            
+            canvas.width = scaledWidth;
+            canvas.height = scaledHeight;
+            ctx.drawImage(video, 0, 0, scaledWidth, scaledHeight);
+            
+            const dataURL = canvas.toDataURL('image/jpeg', jpegQuality);
+            socket.emit('video_frame', dataURL);
+        }
+
+        // Initialize frame sending with default interval
+        frameIntervalId = setInterval(sendVideoFrame, frameInterval);
+
+        socket.on('processed_frame', (dataURL) => {
+            outputImage.src = dataURL;
+        });
+
+        const profiles = [
+            { name: 'Blank Face', twitter: '', image: '' },
+            { name: 'Barack Obama', twitter: 'BarackObama', image: '/images/barack_obama.jpg' },
+            { name: 'Mark Zuckerberg', twitter: 'zuck', image: '/images/mark_zuckerberg.jpg' },
+            { name: 'Elon Musk', twitter: 'elon', image: '/images/elon_musk.jpg' },
+            { name: 'Tom Cruise', twitter: 'tom', image: '/images/tom_c.jpg' },
+            { name: 'Will Smith', twitter: 'will', image: '/images/will_smith.jpg' },
+            { name: 'The Rock', twitter: 'rock', image: '/images/rock.jpg' },
+        ];
+
+        function createProfileBubbles() {
+            const bubblesContainer = document.querySelector('.profile-bubbles');
+            profiles.forEach(profile => {
+                const bubble = document.createElement('div');
+                bubble.className = 'profile-bubble';
+                if (profile.image) {
+                    bubble.innerHTML = `<img src="${profile.image}" alt="${profile.name}">`;
+                } else {
+                    bubble.innerHTML = `<div style="width: 100%; height: 100%; background-color: #ccc; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff;">${profile.name}</div>`;
+                }
+                bubble.title = profile.name;
+                bubble.addEventListener('click', (event) => selectProfile(event, profile));
+                bubblesContainer.appendChild(bubble);
+            });
+        }
+
+        function selectProfile(event, profile) {
+            document.querySelectorAll('.profile-bubble').forEach(bubble => bubble.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+
+            if (profile.name === 'Blank Face') {
+                socket.emit('reset_source_face');
+                uploadStatus.textContent = 'Reset to default webcam feed';
+                progressBar.style.width = '0%';
+            } else {
+                uploadPresetImage(profile.image);
+            }
+        }
+
+        function uploadPresetImage(imagePath) {
+            fetch(imagePath)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.blob();
+                })
+                .then(blob => {
+                    const file = new File([blob], 'preset_face.jpg', { type: 'image/jpeg' });
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+                    document.getElementById('sourceImageInput').files = dataTransfer.files;
+                    uploadSourceImage();
+                })
+                .catch(error => {
+                    console.error('Error loading preset image:', error);
+                    uploadStatus.textContent = 'Error loading preset image';
+                });
+        }
+
+        // Call this function when the page loads
+        createProfileBubbles();
+
+        function uploadSourceImage() {
+            const input = document.getElementById('sourceImageInput');
+            const file = input.files[0];
+            if (file) {
+                uploadStatus.textContent = 'Uploading...';
+                progressBar.style.width = '0%';
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Data = e.target.result.split(',')[1];
+                    const chunkSize = 100 * 1024;
+                    const totalChunks = Math.ceil(base64Data.length / chunkSize);
+                    
+                    for (let i = 0; i < totalChunks; i++) {
+                        const chunk = base64Data.slice(i * chunkSize, (i + 1) * chunkSize);
+                        const is_last = i === totalChunks - 1;
+                        const paddedChunk = chunk.padEnd(Math.ceil(chunk.length / 4) * 4, '=');
+                        
+                        socket.emit('upload_source_face_chunk', {
+                            chunk: paddedChunk,
+                            is_last: is_last
+                        });
+
+                        progressBar.style.width = `${((i + 1) / totalChunks) * 25}%`;  // Only go up to 25%
+                    }
+                };
+                reader.onerror = function(e) {
+                    console.error('FileReader error:', e);
+                    uploadStatus.textContent = 'Error reading file';
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        socket.on('source_face_update', (status) => {
+            if (status === 'success') {
+                uploadStatus.textContent = 'Source face updated successfully. Preparing swap...';
+                progressBar.style.width = '50%';
+                setTimeout(() => {
+                    progressBar.style.width = '100%';
+                    uploadStatus.textContent = 'Face swap ready!';
+                }, 6000);
+            } else if (status === 'reset') {
+                uploadStatus.textContent = 'Reset to default webcam feed';
+                progressBar.style.width = '0%';
+            } else if (status === 'failure') {
+                uploadStatus.textContent = 'No face detected in the uploaded image';
+                progressBar.style.width = '0%';
+            } else {
+                uploadStatus.textContent = 'Error processing the uploaded image';
+                progressBar.style.width = '0%';
+            }
+        });
+
+        socket.on('connect', () => {
+            console.log('Connected to server');
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from server');
+            uploadStatus.textContent = 'Disconnected from server';
+        });
+
+        socket.on('connect_error', (error) => {
+            console.log('Connection error:', error);
+            uploadStatus.textContent = 'Connection error';
+        });
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (videoWrapper.requestFullscreen) {
+                    videoWrapper.requestFullscreen();
+                } else if (videoWrapper.webkitRequestFullscreen) {
+                    videoWrapper.webkitRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            }
+        }
+
+        // Initialize performance controls
+        function initializePerformanceControls() {
+            const frameRateSlider = document.getElementById('frameRateSlider');
+            const qualitySlider = document.getElementById('qualitySlider');
+            const resolutionSlider = document.getElementById('resolutionSlider');
+            const faceEnhancerToggle = document.getElementById('faceEnhancerToggle');
+
+            // Frame rate control
+            frameRateSlider.addEventListener('input', function() {
+                const fps = parseInt(this.value);
+                frameInterval = Math.round(1000 / fps);
+                document.getElementById('frameRateValue').textContent = `${fps} FPS`;
+                
+                // Restart frame sending with new interval
+                clearInterval(frameIntervalId);
+                frameIntervalId = setInterval(sendVideoFrame, frameInterval);
+            });
+
+            // JPEG quality control
+            qualitySlider.addEventListener('input', function() {
+                jpegQuality = parseInt(this.value) / 100;
+                document.getElementById('qualityValue').textContent = `${this.value}%`;
+            });
+
+            // Resolution scale control
+            resolutionSlider.addEventListener('input', function() {
+                resolutionScale = parseInt(this.value) / 100;
+                document.getElementById('resolutionValue').textContent = `${this.value}%`;
+            });
+
+            // Face enhancer toggle
+            faceEnhancerToggle.addEventListener('change', function() {
+                const isEnabled = this.checked;
+                document.getElementById('enhancerStatus').textContent = isEnabled ? 'Enabled' : 'Disabled';
+                
+                // Send face enhancer setting to server
+                socket.emit('update_face_enhancer', { enabled: isEnabled });
+            });
+        }
+
+
+        // System monitoring variables
+        let systemStats = {
+            cpu: 0,
+            gpu: 0,
+            vram: 0,
+            fps: 0,
+            latency: 0,
+            frames: 0
+        };
+
+        // Update system monitoring display
+        function updateSystemMonitoring(stats) {
+            document.getElementById('cpuUsage').innerHTML = `${stats.cpu}<span class="stat-unit">%</span>`;
+            document.getElementById('gpuUsage').innerHTML = `${stats.gpu}<span class="stat-unit">%</span>`;
+            document.getElementById('vramUsage').innerHTML = `${stats.vram}<span class="stat-unit">GB</span>`;
+            document.getElementById('processingFps').innerHTML = `${stats.fps}<span class="stat-unit">fps</span>`;
+            document.getElementById('avgLatency').innerHTML = `${stats.latency}<span class="stat-unit">ms</span>`;
+            document.getElementById('framesProcessed').textContent = stats.frames;
+        }
+
+        // Request system stats from server
+        function requestSystemStats() {
+            socket.emit('get_system_stats');
+        }
+
+        // Socket event handlers for new functionality
+        socket.on('system_stats', (stats) => {
+            updateSystemMonitoring(stats);
+        });
+
+        socket.on('face_enhancer_updated', (status) => {
+            console.log('Face enhancer status:', status);
+        });
+
+        // Reset progress bar on page load and initialize controls
+        document.addEventListener('DOMContentLoaded', function() {
+            const progressBar = document.getElementById('progressBar');
+            progressBar.style.width = '0%';
+            
+            // Initialize performance controls
+            initializePerformanceControls();
+            
+            // Start system monitoring updates every 2 seconds
+            setInterval(requestSystemStats, 2000);
+            
+            // Initial stats request
+            setTimeout(requestSystemStats, 1000);
+        });
+
+    </script>
+</body>
+</html>
